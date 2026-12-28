@@ -1,0 +1,48 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Works whether you uploaded the unzipped project or just NssSolarRemote.zip
+      - name: Find the project
+        run: |
+          if [ ! -f settings.gradle.kts ] && [ -f NssSolarRemote.zip ]; then
+            unzip -q NssSolarRemote.zip
+          fi
+          if [ -f settings.gradle.kts ]; then
+            echo "PROJECT_DIR=." >> "$GITHUB_ENV"
+          elif [ -f NssSolarRemote/settings.gradle.kts ]; then
+            echo "PROJECT_DIR=NssSolarRemote" >> "$GITHUB_ENV"
+          else
+            echo "::error::Upload NssSolarRemote.zip or the project files to the top of the repository."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: NssSolarRemote-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
